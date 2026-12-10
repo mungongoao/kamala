@@ -96,7 +96,7 @@ export const entrarComIdentificador = createServerFn({ method: "POST" })
         : null;
     if (!credentials) throw new Error("Esta conta não tem uma credencial de autenticação compatível.");
 
-    const url = process.env["SUPABASE_URL"];
+    const url = import.meta.env["VITE_SUPABASE_URL"] || process.env["SUPABASE_URL"];
     const key = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] || process.env["SUPABASE_PUBLISHABLE_KEY"];
     if (!url || !key) throw new Error("Configuração de autenticação indisponível.");
     const authClient = createClient(url, key, {
