@@ -174,6 +174,7 @@ export const registarContaComTelefone = createServerFn({ method: "POST" })
       user_metadata: {
         nome: data.nome.trim(),
         cargo: data.cargo,
+        cargo_pretendido: data.cargo,
         genero: data.genero,
         telefone,
         email_contacto: emailContacto || null,
