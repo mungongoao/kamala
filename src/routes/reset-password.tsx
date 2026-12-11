@@ -72,7 +72,14 @@ function ResetPassword() {
       toast.success("Palavra-passe definida com sucesso. Inicie sessão novamente.");
       window.location.assign("/auth");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Não foi possível alterar a palavra-passe.");
+      const message = error instanceof Error ? error.message : "Não foi possível alterar a palavra-passe.";
+      if (/current password required/i.test(message)) {
+        await supabase.auth.signOut();
+        toast.error("Esta tentativa de alteração foi interrompida. Volte ao início de sessão e solicite ao ADM uma nova palavra-passe temporária.");
+        window.location.assign("/auth");
+        return;
+      }
+      toast.error(message);
     } finally {
       setBusy(false);
     }
