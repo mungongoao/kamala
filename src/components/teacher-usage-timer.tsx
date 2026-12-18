@@ -61,27 +61,44 @@ export function TeacherUsageTimer() {
       if (!active.current) void start();
     };
     const heartbeat = window.setInterval(async () => {
-      if (!active.current || busy.current) return;
-      if (document.visibilityState !== "visible" || Date.now() - lastActivity.current > 60000) {
-        await pause();
+      if (busy.current || document.visibilityState !== "visible") return;
+      if (active.current) {
+        if (Date.now() - lastActivity.current > 60000) { await pause(); return; }
+        busy.current = true;
+        try {
+          const { data, error } = await (supabase as any).rpc("teacher_usage_heartbeat");
+          if (error) throw error;
+          const row = Array.isArray(data) ? data[0] : data;
+          if (row) {
+            setUsage(row);
+            setRemaining(row.remaining_seconds);
+            active.current = !!row.session_active;
+          }
+        } catch (error) {
+          active.current = false;
+          setMessage((error as Error).message || "Sessão pausada.");
+        } finally { busy.current = false; }
         return;
       }
+      // Detecta uma renovação feita pelo ADM mesmo depois de o contador chegar a zero.
+      if (Date.now() - lastActivity.current > 60000) return;
       busy.current = true;
       try {
-        const { data, error } = await (supabase as any).rpc("teacher_usage_heartbeat");
+        const { data, error } = await (supabase as any).rpc("teacher_usage_status");
         if (error) throw error;
         const row = Array.isArray(data) ? data[0] : data;
         if (row) {
           setUsage(row);
           setRemaining(row.remaining_seconds);
-          active.current = !!row.session_active;
+          if (row.enabled && row.remaining_seconds > 0) {
+            busy.current = false;
+            await start();
+            return;
+          }
         }
       } catch (error) {
-        active.current = false;
-        setMessage((error as Error).message || "Sessão pausada.");
-      } finally {
-        busy.current = false;
-      }
+        setMessage((error as Error).message || "Não foi possível actualizar o tempo.");
+      } finally { busy.current = false; }
     }, 20000);
     const visibility = () => {
       if (document.visibilityState !== "visible") void pause();
