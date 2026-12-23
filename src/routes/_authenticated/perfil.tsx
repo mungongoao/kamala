@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useMe } from "@/lib/dados";
+import { supabase } from "@/integrations/supabase/client";
 import { guardarMeuPerfil } from "@/lib/perfil.functions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageTitle } from "@/components/escola";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_authenticated/perfil")({
   head: () => ({ meta: [{ title: "Meu Perfil" }, { name: "description", content: "Dados pessoais e acesso à conta." }] }),
@@ -19,10 +21,11 @@ export const Route = createFileRoute("/_authenticated/perfil")({
 function Perfil() {
   const { data: me, isLoading } = useMe();
   const qc = useQueryClient();
-  const profile = me?.profile as (Record<string, unknown> & { nome?: string; email?: string | null; telefone?: string | null; account_code?: string }) | undefined;
+  const profile = me?.profile as (Record<string, unknown> & { nome?: string; email?: string | null; telefone?: string | null; genero?: string | null; account_code?: string }) | undefined;
   const [nome, setNome] = useState("");
   const [telefone, setTelefone] = useState("");
   const [email, setEmail] = useState("");
+  const [genero, setGenero] = useState("");
   const [novaPalavraPasse, setNovaPalavraPasse] = useState("");
   const [confirmarPasse, setConfirmarPasse] = useState("");
   const [aGuardar, setAGuardar] = useState(false);
@@ -34,6 +37,7 @@ function Perfil() {
     setNome(profile.nome ?? "");
     setTelefone(profile.telefone ?? "");
     setEmail(profile.email ?? "");
+    setGenero(profile.genero ?? "");
   }, [me?.id, profile]);
 
   async function guardar(e: React.FormEvent) {
@@ -45,6 +49,10 @@ function Perfil() {
     setAGuardar(true);
     try {
       const result = await guardarMeuPerfil({ data: { nome, telefone, email, novaPalavraPasse } });
+      if (genero) {
+        const { error: genderError } = await supabase.rpc("set_own_gender", { _genero: genero });
+        if (genderError) throw genderError;
+      }
       await qc.invalidateQueries({ queryKey: ["me"] });
       setNovaPalavraPasse("");
       setConfirmarPasse("");
@@ -69,6 +77,16 @@ function Perfil() {
             <div><Label>Nome completo</Label><Input required minLength={3} maxLength={100} value={nome} onChange={(e) => setNome(e.target.value)} /></div>
             <div><Label>Telefone</Label><Input type="tel" required value={telefone} onChange={(e) => setTelefone(e.target.value)} placeholder="+244 9XX XXX XXX" /></div>
             <div><Label>Email (opcional)</Label><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
+            <div>
+              <Label>Género</Label>
+              <Select value={genero} onValueChange={setGenero}>
+                <SelectTrigger><SelectValue placeholder="Seleccione o género" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="M">Masculino</SelectItem>
+                  <SelectItem value="F">Feminino</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
             <div className="rounded-md border bg-muted/40 p-3">
               <Label>Identificador único da conta</Label>
               <p className="mt-1 font-mono text-lg font-semibold">{profile?.account_code ?? "Disponível após a migração"}</p>
